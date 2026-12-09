@@ -33,7 +33,7 @@ class ElementCarousel extends BaseElement
 
     // Card settings
     'CardHorizontalAlign' => 'Enum("left,center,right","left")',
-    'CoverFormat'         => 'Enum("9/8,4/3,16/9,3/4","3/4")',
+    'CoverFormat'         => 'Enum("1/1,4/3,16/9,3/4","3/4")',
     'CoverPadding'        => 'Enum("none,20px,40px,60px","60px")',
     'CoverVerticalAlign'  => 'Enum("top,middle,bottom","bottom")',
 
@@ -152,7 +152,7 @@ class ElementCarousel extends BaseElement
                         ]
                     ),
                     DropdownField::create('CoverFormat', 'Format', [
-                        '9/8'  => '9:8 (block)',
+                        '1/1'  => '1:1 (square)',
                         '4/3'  => '4:3 (landscape)',
                         '16/9' => '16:9 (widescreen)',
                         '3/4'  => '3:4 (portrait)',
@@ -334,7 +334,7 @@ class ElementCarousel extends BaseElement
      */
     public function CoverAspectRatioCss(): string
     {
-        return in_array($this->CoverFormat, ['9/8', '4/3', '16/9', '3/4'], true)
+        return in_array($this->CoverFormat, ['1/1', '4/3', '16/9', '3/4'], true)
             ? $this->CoverFormat
             : '3/4';
     }
