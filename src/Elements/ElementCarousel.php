@@ -49,12 +49,14 @@ class ElementCarousel extends BaseElement
     'Loop'            => 'Boolean',
     'Speed'           => 'Int',
     'SpaceBetween'    => 'Int',
-    'SlidesPerView'   => 'Int',   // desktop
-    'SlidesPerViewMd' => 'Int',   // tablet
-    'SlidesPerViewSm' => 'Int',   // mobile
+    // Decimal so a fraction of the next slide peeks in at the edge (e.g. 5.2, 1.15)
+    'SlidesPerView'   => 'Decimal(5,2)',   // desktop
+    'SlidesPerViewMd' => 'Decimal(5,2)',   // tablet
+    'SlidesPerViewSm' => 'Decimal(5,2)',   // mobile
     'CenteredSlides'  => 'Boolean',
     'FreeMode'        => 'Boolean',
     'Pagination'      => 'Boolean',
+    'PaginationType'  => 'Enum("bullets,fraction","bullets")',
     'Navigation'      => 'Boolean',
     'Scrollbar'       => 'Boolean',
     'MouseWheel'      => 'Boolean',
@@ -72,6 +74,7 @@ class ElementCarousel extends BaseElement
         $this->SlidesPerViewMd      = 3;
         $this->SlidesPerViewSm      = 1;
         $this->owner->Pagination    = true;
+        $this->PaginationType       = 'bullets';
         $this->owner->Navigation    = true;
         $this->owner->Loop          = true;
         $this->owner->Autoplay      = true;
@@ -120,6 +123,7 @@ class ElementCarousel extends BaseElement
             'CenteredSlides',
             'FreeMode',
             'Pagination',
+            'PaginationType',
             'Navigation',
             'Scrollbar',
             'MouseWheel',
@@ -195,14 +199,21 @@ class ElementCarousel extends BaseElement
                 'Slider Settings',
                 [
                     FieldGroup::create(
-                        'Slides Per View', 
-                        NumericField::create('SlidesPerView',   'Slides per view (desktop)'),
-                        NumericField::create('SlidesPerViewMd', 'Slides per view (tablet ≥ 640px)'),
-                        NumericField::create('SlidesPerViewSm', 'Slides per view (mobile < 640px)'),
+                        'Slides Per View',
+                        NumericField::create('SlidesPerView',   'Slides per view (desktop)')->setScale(2),
+                        NumericField::create('SlidesPerViewMd', 'Slides per view (tablet ≥ 640px)')->setScale(2),
+                        NumericField::create('SlidesPerViewSm', 'Slides per view (mobile < 640px)')->setScale(2),
+                    )->setDescription(
+                        'Decimals are allowed: a fraction shows part of the next slide at the edge (edge peek), '
+                        . 'e.g. 5.2 on desktop or 1.15 on mobile. Whole numbers show only full slides.'
                     ),
                     NumericField::create('SpaceBetween', 'Space between slides (px)'),
                     CheckboxField::create('Loop', 'Loop'),
                     CheckboxField::create('Pagination', 'Pagination'),
+                    DropdownField::create('PaginationType', 'Pagination style', [
+                        'bullets'  => 'Bullets (dots)',
+                        'fraction' => 'Fraction (e.g. 1 of 14, between the arrows)',
+                    ])->displayIf('Pagination')->isChecked()->end(),
                     CheckboxField::create('Navigation', 'Navigation (prev/next arrows)'),
                     CheckboxField::create('Scrollbar', 'Scrollbar'),
                     CheckboxField::create('MouseWheel', 'MouseWheel'),
@@ -274,6 +285,22 @@ class ElementCarousel extends BaseElement
         }
 
         return trim($classes);
+    }
+
+    protected function onBeforeWrite()
+    {
+        parent::onBeforeWrite();
+
+        // Store bare lowercase hex ("1c1c1c"), ColorField's own format: a stored "#" (or 3-digit
+        // hex) fails its validation the next time the block is saved
+        foreach (['BackgroundColor', 'OverlayColor'] as $field) {
+            $value = trim((string) $this->getField($field));
+            if ($value === '') {
+                continue;
+            }
+            $rgb = $this->hexToRgb($value);
+            $this->setField($field, $rgb ? vsprintf('%02x%02x%02x', $rgb) : $value);
+        }
     }
 
     // Inline style string for the outer carousel wrapper; cards read these custom properties
@@ -355,14 +382,14 @@ class ElementCarousel extends BaseElement
             'spaceBetween' => (int)($this->SpaceBetween ?: 0),
             'centeredSlides' => (bool)$this->owner->CenteredSlides,
             'breakpoints' => [
-                0    => ['slidesPerView' => (int)($this->SlidesPerViewSm ?: 1)],
-                640  => ['slidesPerView' => (int)($this->SlidesPerViewMd ?: 2)],
-                1024 => ['slidesPerView' => (int)($this->SlidesPerView   ?: 3)],
+                0    => ['slidesPerView' => $this->slidesPerViewValue($this->SlidesPerViewSm, 1)],
+                640  => ['slidesPerView' => $this->slidesPerViewValue($this->SlidesPerViewMd, 2)],
+                1024 => ['slidesPerView' => $this->slidesPerViewValue($this->SlidesPerView, 3)],
             ],
         ];
 
-        if ($this->owner->SlidesPerView) {
-            $o['slidesPerView'] = (int) $this->owner->SlidesPerView;
+        if ((float) $this->owner->SlidesPerView > 0) {
+            $o['slidesPerView'] = $this->slidesPerViewValue($this->owner->SlidesPerView, 3);
         }
         
         if ($this->owner->FreeMode) {
@@ -370,10 +397,15 @@ class ElementCarousel extends BaseElement
         }
 
         if ($this->owner->Pagination) {
-            $o['pagination'] = [
-                'el'        => '.swiper-pagination',
-                'clickable' => true,
-            ];
+            $o['pagination'] = $this->PaginationType === 'fraction'
+                ? [
+                    'el'   => '.swiper-pagination',
+                    'type' => 'fraction',
+                ]
+                : [
+                    'el'        => '.swiper-pagination',
+                    'clickable' => true,
+                ];
         }
         if ($this->owner->Navigation) {
             $o['navigation'] = [
@@ -416,6 +448,19 @@ class ElementCarousel extends BaseElement
             ];
         }
         return $o;
+    }
+
+    /**
+     * Slides per view for Swiper: a whole number as an int, a fraction (edge peek) as a float rounded to
+     * 2 places; $default when empty or not positive.
+     */
+    private function slidesPerViewValue(mixed $value, int $default): int|float
+    {
+        $number = round((float) $value, 2);
+        if ($number <= 0) {
+            return $default;
+        }
+        return floor($number) == $number ? (int) $number : $number;
     }
 
     /**

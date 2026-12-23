@@ -51,3 +51,60 @@
 .carousel-dark  .element-slide .card :where(h1,h2,h3,h4,h5,h6,p) {
     color: inherit;
 }
+
+/* PAGINATION STYLE "Fraction": a controls row under the slides, "[←]  1 of 14  [→]".
+   Shared markup with rowegroup/elemental-inventory-list; override the custom properties to restyle. */
+.swiper .carousel-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--carousel-controls-gap, 4rem);
+    padding: var(--carousel-controls-padding, 1.5rem 0 0.5rem);
+}
+/* :is(...) lifts specificity above the theme's app.css, which hides swiper arrows until the carousel is
+   hovered (opacity, visibility, transform); here they are always shown, as in the design */
+.swiper .carousel-controls .carousel-controls__button:is(.swiper-button-prev, .swiper-button-next) {
+    position: static;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    inset: auto;
+    margin: 0;
+    flex: none;
+    width: var(--carousel-controls-button-width, 56px);
+    height: var(--carousel-controls-button-height, 40px);
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--carousel-controls-button-bg, #777);
+    color: var(--carousel-controls-button-color, #fff);
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+.swiper .carousel-controls .carousel-controls__button:is(.swiper-button-prev, .swiper-button-next):is(:hover, :focus-visible) {
+    background: var(--carousel-controls-button-hover-bg, #555);
+}
+.swiper .carousel-controls .carousel-controls__button:is(.swiper-button-prev, .swiper-button-next):focus-visible {
+    outline: 2px solid var(--carousel-controls-button-hover-bg, #555);
+    outline-offset: 2px;
+}
+/* first / last slide without Loop: Swiper marks the button disabled */
+.swiper .carousel-controls .carousel-controls__button:is(.swiper-button-prev, .swiper-button-next).swiper-button-disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.swiper .carousel-controls .carousel-controls__button svg {
+    width: 20px;
+    height: 20px;
+}
+.swiper .carousel-controls .carousel-controls__fraction {
+    position: static;
+    inset: auto;
+    width: auto;
+    min-width: 5em;
+    transform: none;
+    font-size: var(--carousel-controls-font-size, 1.25rem);
+    line-height: 1;
+    color: var(--carousel-controls-color, inherit);
+    font-variant-numeric: tabular-nums;
+}
