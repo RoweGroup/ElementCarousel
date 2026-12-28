@@ -58,7 +58,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--carousel-controls-gap, 4rem);
+    gap: var(--carousel-controls-gap, 1rem);
     padding: var(--carousel-controls-padding, 1.5rem 0 0.5rem);
 }
 /* :is(...) lifts specificity above the theme's app.css, which hides swiper arrows until the carousel is
